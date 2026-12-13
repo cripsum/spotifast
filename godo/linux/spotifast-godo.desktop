@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Spotifast Godo
+GenericName=Music Player
+GenericName[it]=Lettore musicale
+Comment=Spotify client with backgrounds and effects (unofficial build)
+Comment[it]=Client Spotify con sfondi ed effetti (versione non ufficiale)
+Exec=spotifast-godo %u
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+Keywords=spotify;music;musica;player;streaming;spotifast;
+Icon=spotifast-godo
+StartupNotify=true
+StartupWMClass=spotifast-godo
+MimeType=x-scheme-handler/spotify;

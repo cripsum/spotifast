@@ -22,6 +22,7 @@ pub mod http;
 #[cfg(target_os = "linux")]
 pub mod hyprland;
 pub mod i18n;
+pub mod identity;
 pub mod images;
 pub mod liked;
 pub mod limiter;

@@ -146,11 +146,23 @@ pub enum VisColour {
     Custom,
 }
 
-/// The folder beside the program that holds the backgrounds it came with.
+/// The folder that holds the backgrounds and themes the program came with:
+/// beside it, or on Linux under `share` beside its `bin`.
 const BUNDLED: &str = "sfondi";
 
 fn bundled_dir() -> Option<PathBuf> {
-    Some(std::env::current_exe().ok()?.parent()?.join(BUNDLED))
+    let program = std::env::current_exe().ok()?;
+    let folder = program.parent()?;
+    let beside = folder.join(BUNDLED);
+    if beside.is_dir() {
+        return Some(beside);
+    }
+    let shared = folder
+        .parent()?
+        .join("share")
+        .join(crate::identity::ID)
+        .join(BUNDLED);
+    Some(if shared.is_dir() { shared } else { beside })
 }
 
 /// Where the background `file` names is.
@@ -160,19 +172,43 @@ fn locate(file: &str, config: &Path) -> PathBuf {
         return path;
     }
     let own = config.join("backgrounds").join(&path);
-    if own.exists() {
-        return own;
+    let elsewhere = [personal_dir(), bundled_dir()].into_iter().flatten();
+    std::iter::once(own.clone())
+        .chain(elsewhere.map(|folder| folder.join(&path)))
+        .find(|place| place.exists())
+        .unwrap_or(own)
+}
+
+/// Where the Linux install script leaves pictures for this user alone, since
+/// packages put nothing in a home folder.
+fn personal_dir() -> Option<PathBuf> {
+    if !cfg!(target_os = "linux") {
+        return None;
     }
-    bundled_dir().map_or(own.clone(), |dir| dir.join(&path))
+    let data = std::env::var_os("XDG_DATA_HOME")
+        .map(PathBuf::from)
+        .filter(|data| data.is_absolute())
+        .or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))?;
+    Some(data.join(crate::identity::ID).join(BUNDLED))
 }
 
 /// The backgrounds the program came with, by theme filename, offered the
 /// first time it starts. Themes beside them are added to the themes folder,
 /// never over one that is there.
-pub fn first_run(config: &Path) -> std::collections::BTreeMap<String, Background> {
-    let Some(dir) = bundled_dir() else {
-        return Default::default();
-    };
+///
+/// `None` once that has been done for `config`. A file there remembers it,
+/// not the settings: those are copied from an official copy, and back.
+pub fn first_run(config: &Path) -> Option<std::collections::BTreeMap<String, Background>> {
+    let done = config.join("backgrounds").join(".offered");
+    if done.exists() {
+        return None;
+    }
+    let dir = bundled_dir().filter(|dir| dir.is_dir())?;
+    let offered = std::fs::create_dir_all(config.join("backgrounds"))
+        .and_then(|()| std::fs::write(&done, b""));
+    if let Err(error) = offered {
+        log::warn!("unable to create {}: {error}", done.display());
+    }
     if let Ok(themes) = std::fs::read_dir(dir.join("temi")) {
         let to = config.join("themes");
         let _ = std::fs::create_dir_all(&to);
@@ -185,7 +221,7 @@ pub fn first_run(config: &Path) -> std::collections::BTreeMap<String, Background
             }
         }
     }
-    std::fs::read(dir.join("sfondi.json"))
+    let came = std::fs::read(dir.join("sfondi.json"))
         .ok()
         .and_then(|bytes| match serde_json::from_slice(&bytes) {
             Ok(map) => Some(present(map, config)),
@@ -194,7 +230,8 @@ pub fn first_run(config: &Path) -> std::collections::BTreeMap<String, Background
                 None
             }
         })
-        .unwrap_or_default()
+        .unwrap_or_default();
+    Some(came)
 }
 
 /// Those whose file is there: a build from source comes without the pictures.

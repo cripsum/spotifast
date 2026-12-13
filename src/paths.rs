@@ -14,16 +14,16 @@ use std::path::{Path, PathBuf};
 /// logs of its runs.
 const FOLDERS: fastframe_dirs::App = fastframe_dirs::App {
     not_copied: &["instance", "spotifast.log", "spotifast.1.log", "panic.log"],
-    ..fastframe_dirs::App::new("spotifast", "me", "paolino", APPLICATION)
+    ..fastframe_dirs::App::new(crate::identity::ID, "me", "paolino", crate::identity::ID)
 };
 
-/// The per-user folders' name. A portable copy on Windows keeps its files
-/// beside itself; elsewhere this modified build has folders of its own, so
-/// it never touches what an official copy keeps.
-#[cfg(windows)]
-const APPLICATION: &str = "spotifast";
-#[cfg(not(windows))]
-const APPLICATION: &str = "spotifast-godo";
+/// The folders of an official Spotifast on this computer, only ever read.
+const OFFICIAL: fastframe_dirs::App = fastframe_dirs::App::new(
+    crate::identity::OFFICIAL,
+    "me",
+    "paolino",
+    crate::identity::OFFICIAL,
+);
 
 #[derive(Clone, Debug)]
 pub struct AppDirs {
@@ -90,6 +90,11 @@ impl AppDirs {
         });
         let dirs = found.dirs.map_or_else(Self::fallback, Self::from);
         let mut lines: Vec<_> = describe(&dirs, &found.mode).into_iter().collect();
+        if matches!(found.mode, fastframe_dirs::Mode::Installed)
+            && let Some(official) = OFFICIAL.installed()
+        {
+            lines.extend(adopt_preferences(&official.config, &dirs.config));
+        }
         let portable = matches!(found.mode, fastframe_dirs::Mode::Portable { .. });
         if portable {
             // The per-user file may be an installed copy's, so it stays.
@@ -126,11 +131,7 @@ impl AppDirs {
     /// hands its launches to an installed copy, or to a portable copy in
     /// another folder, which keep other settings.
     pub fn instance_scope() -> Option<String> {
-        if cfg!(windows) {
-            FOLDERS.portable().instance_scope()
-        } else {
-            Some(APPLICATION.to_owned())
-        }
+        FOLDERS.portable().instance_scope()
     }
 
     /// No home folder at all: the current directory.
@@ -311,9 +312,65 @@ fn account_file_name(account_id: &str) -> String {
 }
 
 /// What eframe remembers about the main window, in the folder it picks
-/// itself, which on Windows is `%APPDATA%\spotifast\data`.
+/// itself, which on Windows is `%APPDATA%\spotifast-godo\data`.
 pub fn installed_window_file() -> Option<PathBuf> {
-    eframe::storage_dir("spotifast").map(|dir| dir.join("app.ron"))
+    eframe::storage_dir(crate::identity::ID).map(|dir| dir.join("app.ron"))
+}
+
+/// The first time this build starts, gives it the preferences, themes, skins
+/// and MilkDrop presets an official Spotifast keeps in `from`. The sign-in is
+/// not among them: two programs renewing one sign-in end each other's. What
+/// cannot be read is left out, so a running official copy is no trouble.
+fn adopt_preferences(from: &Path, to: &Path) -> Option<(log::Level, String)> {
+    if to.exists() || !from.is_dir() {
+        return None;
+    }
+    std::fs::create_dir_all(to).ok()?;
+    let mut missed = 0;
+    // Before the window opens: what its first frame shows.
+    for name in ["settings.json", "themes", "skins", "skin-preferences"] {
+        missed += copy_readable(&from.join(name), &to.join(name));
+    }
+    // There can be thousands of presets, and nothing waits for them.
+    let (presets, own) = (from.join("milkdrop"), to.join("milkdrop"));
+    if presets.is_dir() {
+        std::thread::spawn(move || copy_readable(&presets, &own));
+    }
+    Some((
+        if missed == 0 {
+            log::Level::Info
+        } else {
+            log::Level::Warn
+        },
+        format!(
+            "first start: preferences copied from {}, {missed} files left out",
+            from.display()
+        ),
+    ))
+}
+
+/// Copies `from`, a file or a folder, and counts what it could not. Links
+/// are not followed, and what does not exist is nothing missed.
+fn copy_readable(from: &Path, to: &Path) -> usize {
+    let Ok(kind) = std::fs::symlink_metadata(from) else {
+        return 0;
+    };
+    if kind.is_file() {
+        return usize::from(std::fs::copy(from, to).is_err());
+    }
+    if !kind.is_dir() {
+        return 0;
+    }
+    if std::fs::create_dir_all(to).is_err() {
+        return 1;
+    }
+    let Ok(entries) = std::fs::read_dir(from) else {
+        return 1;
+    };
+    entries
+        .flatten()
+        .map(|entry| copy_readable(&entry.path(), &to.join(entry.file_name())))
+        .sum()
 }
 
 /// Gives a portable copy that has no window file yet a copy of `from`, so
@@ -399,6 +456,61 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_first_start_takes_the_official_preferences_once() {
+        let root = std::env::temp_dir().join(format!("spotifast-adopt-{}", std::process::id()));
+        let (official, own) = (root.join("official"), root.join("own"));
+        std::fs::create_dir_all(official.join("themes")).unwrap();
+        std::fs::write(official.join("settings.json"), "{}").unwrap();
+        std::fs::write(official.join("themes/a.json"), "a").unwrap();
+        std::fs::write(official.join("themes/open.json"), "b").unwrap();
+        std::fs::write(official.join("web_api_token.json"), "secret").unwrap();
+        // As a running copy holds a file nobody else may open.
+        #[cfg(windows)]
+        let held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .write(true)
+                .share_mode(0)
+                .open(official.join("themes/open.json"))
+                .unwrap()
+        };
+        let said = adopt_preferences(&official, &own).expect("the first start copies");
+        assert!(own.join("settings.json").is_file());
+        assert!(own.join("themes/a.json").is_file());
+        assert!(!own.join("web_api_token.json").exists());
+        if cfg!(windows) {
+            assert_eq!(said.0, log::Level::Warn, "{}", said.1);
+            assert!(said.1.contains("1 files left out"), "{}", said.1);
+        } else {
+            assert_eq!(said.0, log::Level::Info, "{}", said.1);
+        }
+        #[cfg(windows)]
+        drop(held);
+        std::fs::write(own.join("settings.json"), "mine").unwrap();
+        assert!(adopt_preferences(&official, &own).is_none());
+        assert_eq!(
+            std::fs::read_to_string(own.join("settings.json")).unwrap(),
+            "mine"
+        );
+        std::fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn nothing_is_shared_with_an_official_copy() {
+        let own = AppDirs::installed();
+        let official = AppDirs::from(OFFICIAL.installed().expect("a home folder"));
+        for (ours, theirs) in [
+            (&own.config, &official.config),
+            (&own.state, &official.state),
+            (&own.cache, &official.cache),
+        ] {
+            assert_ne!(ours, theirs);
+            assert!(!ours.starts_with(theirs) && !theirs.starts_with(ours));
+        }
+    }
+
     /// #1144: a portable copy remembers its window in its own folder.
     #[test]
     fn a_portable_copy_keeps_its_window_file_in_its_folder() {
@@ -475,14 +587,14 @@ mod tests {
         );
     }
 
-    /// Installed copies, and every copy on Linux and macOS, keep the folders
-    /// they always had.
+    /// The folders the preferences are first copied from are the ones an
+    /// official copy has always kept.
     #[test]
-    fn the_per_user_folders_are_the_ones_spotifast_always_used() {
+    fn the_official_folders_are_the_ones_spotifast_always_used() {
         let Some(project) = directories::ProjectDirs::from("me", "paolino", "spotifast") else {
             return;
         };
-        let dirs = AppDirs::installed();
+        let dirs = AppDirs::from(OFFICIAL.installed().expect("a home folder"));
         assert_eq!(dirs.config, project.config_dir());
         assert_eq!(
             dirs.state,

@@ -1,0 +1,82 @@
+# DEB, RPM e pacchetto Arch di Spotifast Godo, con nFPM. Non tocca nessun
+# file dello Spotifast ufficiale, quindi i due si installano insieme.
+name: spotifast-godo
+arch: amd64
+platform: linux
+version: ${VERSION}
+release: ${RELEASE}
+section: sound
+priority: optional
+maintainer: Spotifast Godo <godo@localhost>
+homepage: https://github.com/cripsum/spotifast
+description: |
+  Spotify client with picture, GIF and video backgrounds.
+  An unofficial modified build of Spotifast by Carmine Paolino.
+license: MIT
+contents:
+  - { src: "dist/payload/spotifast-godo", dst: /usr/bin/spotifast-godo, file_info: { mode: 0755 } }
+  - { src: "dist/payload/sfondi", dst: /usr/share/spotifast-godo/sfondi, type: tree }
+  - { src: godo/linux/spotifast-godo.desktop, dst: /usr/share/applications/spotifast-godo.desktop }
+  - { src: godo/icona.svg, dst: /usr/share/icons/hicolor/scalable/apps/spotifast-godo.svg }
+  - { src: LICENSE, dst: /usr/share/licenses/spotifast-godo/LICENSE }
+  - { src: godo/LEGGIMI.txt, dst: /usr/share/doc/spotifast-godo/LEGGIMI.txt }
+# As native-packages.yaml lists them for the official packages.
+overrides:
+  deb:
+    depends:
+      - libdbus-1-3
+      - libc6 (>= 2.39)
+      - libgl1
+      - libegl1
+      - libxkbcommon0
+      - libxkbcommon-x11-0
+      - libwayland-client0
+      - libwayland-cursor0
+      - libwayland-egl1
+      - libx11-6
+      - libx11-xcb1
+      - libxcursor1
+      - libxi6
+      - libxrandr2
+      - libasound2t64
+      - libpipewire-0.3-0t64 | libpipewire-0.3-0
+      - libgcc-s1
+      - libstdc++6
+    recommends: [ffmpeg]
+  rpm:
+    depends:
+      - glibc >= 2.39
+      - libdbus-1.so.3()(64bit)
+      - libGL.so.1()(64bit)
+      - libEGL.so.1()(64bit)
+      - libxkbcommon.so.0()(64bit)
+      - libxkbcommon-x11.so.0()(64bit)
+      - libwayland-client.so.0()(64bit)
+      - libwayland-cursor.so.0()(64bit)
+      - libwayland-egl.so.1()(64bit)
+      - libX11.so.6()(64bit)
+      - libX11-xcb.so.1()(64bit)
+      - libXcursor.so.1()(64bit)
+      - libXi.so.6()(64bit)
+      - libXrandr.so.2()(64bit)
+      - libasound.so.2()(64bit)
+      - libpipewire-0.3.so.0()(64bit)
+      - libgcc_s.so.1()(64bit)
+      - libstdc++.so.6()(64bit)
+    recommends: [/usr/bin/ffmpeg]
+  archlinux:
+    depends:
+      - glibc
+      - gcc-libs
+      - dbus
+      - libglvnd
+      - libxkbcommon
+      - libxkbcommon-x11
+      - wayland
+      - libx11
+      - libxcursor
+      - libxi
+      - libxrandr
+      - alsa-lib
+      - libpipewire
+      - ffmpeg

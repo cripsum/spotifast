@@ -325,8 +325,6 @@ pub struct Settings {
     /// Those backgrounds, by theme filename, or `@light` and `@dark` for
     /// Spotifast's own palettes.
     pub theme_backgrounds: std::collections::BTreeMap<String, crate::background::Background>,
-    /// The backgrounds and themes that came with the program were offered.
-    pub backgrounds_offered: bool,
     /// The visualizer's colours while album art does not give them.
     pub vis_colour: crate::background::VisColour,
     pub vis_custom_colour: [u8; 3],
@@ -539,7 +537,6 @@ impl Default for Settings {
             background: crate::background::Background::default(),
             background_per_theme: false,
             theme_backgrounds: std::collections::BTreeMap::new(),
-            backgrounds_offered: false,
             vis_colour: crate::background::VisColour::default(),
             vis_custom_colour: [255, 77, 157],
             player_bar_vis: PlayerBarVis::Off,

@@ -1,4 +1,5 @@
-# Builds the modified version for Windows and Linux, MilkDrop included.
+# Builds the installable Spotifast Godo for Windows and Linux, then installs
+# each package on a clean system before handing it over.
 name: Spotifast Godo
 
 on:
@@ -9,49 +10,117 @@ on:
 permissions:
   contents: read
 
+env:
+  VERSION: 0.18.0
+  RELEASE: '1'
+  CMAKE_GENERATOR: Ninja
+
 jobs:
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    env:
-      CMAKE_GENERATOR: Ninja
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { name: linux, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, exe: spotifast }
-          - { name: windows, os: windows-latest, target: x86_64-pc-windows-msvc, exe: spotifast.exe }
+  linux:
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
-      - run: rustup target add ${{ matrix.target }}
-      - name: Linux dependencies
-        if: runner.os == 'Linux'
+      - name: Dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build libasound2-dev libpipewire-0.3-dev \
-            libxkbcommon-dev libwayland-dev libgl1-mesa-dev cmake libclang-dev
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev cmake libclang-dev \
+            xvfb imagemagick ffmpeg libgl1-mesa-dri libxkbcommon-x11-0
+      - name: Tests
+        run: 'cargo test --locked --features demo --lib'
+      - name: A video background on Linux
+        run: |
+          cargo build --locked --features demo
+          mkdir -p shots/data/config shots/data/config/themes
+          cp godo/sfondi/temi/*.json shots/data/config/themes/
+          ffmpeg -v error -y -f lavfi -i "testsrc2=s=1280x720:r=30:d=4" -pix_fmt yuv420p shots/prova.mp4
+          cat > shots/data/config/settings.json <<JSON
+          {"custom_theme":"Godo Rosso.json","accent_from_art":false,"vis_colour":"accent",
+           "background":{"file":"$PWD/shots/prova.mp4","blur":10,"page":40,"tint":60,"overlay":"petals"}}
+          JSON
+          LIBGL_ALWAYS_SOFTWARE=1 timeout 180 xvfb-run -a -s "-screen 0 1400x900x24" \
+            target/debug/spotifast --demo --demo-data "$PWD/shots/data" --demo-shot "$PWD/shots/video.png" \
+            --demo-shot-delay 12000 --demo-size 1280x800 --demo-page home --demo-show player-bar-spectrum --demo-language it
+          test -s shots/video.png
+      - run: cargo build --release --locked
+      - name: Packages
+        run: |
+          mkdir -p dist/payload dist/out
+          cp target/release/spotifast dist/payload/spotifast-godo
+          cp -r godo/sfondi dist/payload/
+          curl -fsSL https://github.com/goreleaser/nfpm/releases/download/v2.47.0/nfpm_2.47.0_Linux_x86_64.tar.gz | tar -xz -C "$RUNNER_TEMP" nfpm
+          for kind in deb rpm archlinux; do
+            "$RUNNER_TEMP/nfpm" package -f godo/linux/nfpm.yaml -p "$kind" -t dist/out/
+          done
+          cp godo/linux/installa.sh godo/LEGGIMI.txt LICENSE dist/out/
+          chmod +x dist/out/installa.sh
+          ls -l dist/out
+      - name: Install on Ubuntu and open it
+        run: |
+          mkdir dist/out/sfondi && cp godo/icona.svg dist/out/sfondi/prova.svg
+          sed 's/apt-get install/apt-get install -y/' dist/out/installa.sh > dist/out/prova.sh
+          bash dist/out/prova.sh
+          test -f ~/.local/share/spotifast-godo/sfondi/prova.svg
+          rm -r dist/out/prova.sh dist/out/sfondi
+          spotifast-godo --version
+          desktop-file-validate /usr/share/applications/spotifast-godo.desktop || true
+          LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s "-screen 0 1400x900x24" bash -c '
+            spotifast-godo & app=$!
+            sleep 25; kill -0 $app && import -window root shots/installata.png; kill $app; wait $app || true'
+          ls ~/.config/spotifast-godo ~/.config/spotifast-godo/themes
+          test ! -e ~/.config/spotifast
+          test -f "$HOME/.config/spotifast-godo/themes/Godo Rosso.json"
+      - name: Install on Fedora
+        run: docker run --rm -v "$PWD/dist/out:/p:ro" fedora:latest bash -c 'dnf install -y --setopt=install_weak_deps=False /p/*.rpm && spotifast-godo --version && ls /usr/share/spotifast-godo/sfondi/temi'
+      - name: Install on Arch
+        run: docker run --rm -v "$PWD/dist/out:/p:ro" archlinux:latest bash -c 'pacman -Syu --noconfirm && pacman -U --noconfirm /p/*.pkg.tar.zst && spotifast-godo --version && ls /usr/share/spotifast-godo/sfondi/temi'
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: prove-linux, path: 'shots/*.png' }
+      - uses: actions/upload-artifact@v7
+        with: { name: spotifast-godo-linux, path: dist/out/, if-no-files-found: error }
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
       - name: GLEW
-        if: runner.os == 'Windows'
         run: vcpkg install glew:x64-windows-static
       - uses: ilammy/msvc-dev-cmd@v1
-        if: runner.os == 'Windows'
         with: { arch: x64 }
-      - run: 'cargo test --locked --target ${{ matrix.target }} --lib background::'
-      - run: cargo build --release --locked --target ${{ matrix.target }}
-      - name: Package
-        shell: bash
+      - run: cargo build --release --locked
+      - name: Installer
+        shell: pwsh
         run: |
-          out="dist/spotifast-godo-${{ matrix.name }}"
-          mkdir -p "$out"
-          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "$out/"
-          cp -r godo/sfondi LICENSE godo/LEGGIMI.txt "$out/"
-          if [ "${{ matrix.name }}" = windows ]; then
-            cp packaging/spotifast-portable.txt "$out/"
-          else
-            tar -C dist -czf "$out.tar.gz" "$(basename "$out")" && rm -r "$out"
-          fi
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          New-Item -ItemType Directory -Force dist\payload | Out-Null
+          Copy-Item target\release\spotifast.exe dist\payload\spotifast-godo.exe
+          Copy-Item godo\sfondi dist\payload -Recurse
+          Copy-Item LICENSE, godo\LEGGIMI.txt dist\payload
+          & $iscc "/DVersion=$env:VERSION" "/DPayload=$PWD\dist\payload" "/DOutputDir=$PWD\dist\out" godo\windows\installer.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Install, check and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          New-Item -ItemType Directory dist\prova\sfondi | Out-Null
+          Copy-Item dist\out\Spotifast-Godo-Setup.exe dist\prova
+          Set-Content dist\prova\sfondi\prova.png x
+          $setup = Start-Process dist\prova\Spotifast-Godo-Setup.exe '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CURRENTUSER' -Wait -PassThru
+          if ($setup.ExitCode) { throw "setup: $($setup.ExitCode)" }
+          $app = "$env:LOCALAPPDATA\Programs\Spotifast Godo"
+          foreach ($file in 'spotifast-godo.exe', 'sfondi\sfondi.json', 'sfondi\prova.png', 'sfondi\temi\Godo Rosso.json', 'unins000.exe') {
+            if (-not (Test-Path "$app\$file")) { throw "manca $file" }
+          }
+          $link = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Spotifast Godo.lnk"
+          if (-not (Test-Path $link)) { throw 'manca il menu Start' }
+          $version = (& "$app\spotifast-godo.exe" --version | Out-String).Trim()
+          if ($version -ne "spotifast $env:VERSION") { throw "versione: $version" }
+          Start-Process "$app\unins000.exe" '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          Start-Sleep 5
+          if (Test-Path "$app\spotifast-godo.exe") { throw 'non si disinstalla' }
+          if (Test-Path $link) { throw 'il menu Start resta' }
+          Copy-Item LICENSE, godo\LEGGIMI.txt dist\out
       - uses: actions/upload-artifact@v7
-        with:
-          name: spotifast-godo-${{ matrix.name }}
-          path: dist/
-          if-no-files-found: error
+        with: { name: spotifast-godo-windows, path: dist/out/, if-no-files-found: error }

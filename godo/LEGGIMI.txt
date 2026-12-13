@@ -2,21 +2,22 @@ SPOTIFAST GODO
 Versione modificata e non ufficiale di Spotifast 0.18.0 (licenza MIT).
 Codice originale: https://github.com/crmne/spotifast
 
-AVVIO
-  Windows: estrai la cartella dove vuoi e apri spotifast.exe.
-           Chiudi prima lo Spotifast normale. La prima volta copia le tue
-           impostazioni e l'accesso; poi tiene tutto in "spotifast-data",
-           separato dalla versione normale.
-  Linux:   estrai la cartella e avvia ./spotifast
-           Usa cartelle sue ("spotifast-godo"), quindi la prima volta devi
-           accedere a Spotify.
+INSTALLAZIONE
+  Windows: apri Spotifast-Godo-Setup.exe tenendo accanto la cartella "sfondi".
+           Non servono permessi di amministratore. Si disinstalla da
+           Impostazioni > App.
+  Linux:   ./installa.sh   (Debian, Ubuntu, Fedora, openSUSE, Arch)
+           Si disinstalla con ./installa.sh --rimuovi
+
+E' un'app a parte: convive con lo Spotifast normale e non ne usa le cartelle.
+Al primo avvio ne copia impostazioni, temi, skin e preset di MilkDrop.
+L'accesso a Spotify va fatto una volta anche qui.
 
 SFONDI
   Impostazioni > Sfondo ed effetti.
   Immagini: PNG, JPG, WebP, BMP. Animazioni: GIF, APNG, WebP animato.
   Video: MP4, WebM, MKV, MOV, AVI e altri. Per i video serve FFmpeg,
   installato oppure accanto al programma.
-  Gli sfondi in dotazione sono nella cartella "sfondi".
 
 AGGIORNAMENTI
   Questa versione non si aggiorna da sola: un aggiornamento ufficiale
