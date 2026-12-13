@@ -1,0 +1,40 @@
+# Publishes the packages a tested run of godo.yml made, untouched. A tag
+# `godo-*` starts it. The original project's workflows answer to `v*` only.
+name: Spotifast Godo release
+
+on:
+  push:
+    tags: ['godo-*']
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # The run whose packages were installed and tried.
+      RUN: '49057325613'
+    steps:
+      - uses: actions/checkout@v7
+      - name: Take the tested packages
+        run: |
+          gh run download "$RUN" -n spotifast-godo-windows -D windows
+          gh run download "$RUN" -n spotifast-godo-linux -D Spotifast-Godo-Linux
+          if find windows Spotifast-Godo-Linux \( -name '*.webp' -o -name '*.png' \) | grep .; then
+            echo '::error::pictures by other people are in the packages'; exit 1
+          fi
+          mkdir out
+          cp windows/Spotifast-Godo-Setup.exe out/
+          cp Spotifast-Godo-Linux/*.deb Spotifast-Godo-Linux/*.rpm Spotifast-Godo-Linux/*.pkg.tar.zst out/
+          chmod +x Spotifast-Godo-Linux/installa.sh
+          tar -czf out/Spotifast-Godo-Linux.tar.gz Spotifast-Godo-Linux
+          (cd out && sha256sum *) > SHA256SUMS.txt
+          mv SHA256SUMS.txt out/ && cat out/SHA256SUMS.txt
+      - name: Publish
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* --verify-tag --latest \
+            --title 'Spotifast Godo 0.18.0' --notes-file godo/RELEASE.md
