@@ -318,6 +318,18 @@ pub struct Settings {
     pub home: HomeSettings,
     /// Tint the interface with the colour of the playing album's art.
     pub accent_from_art: bool,
+    /// The picture or video behind the window, shared by every theme.
+    pub background: crate::background::Background,
+    /// Give each theme a background of its own.
+    pub background_per_theme: bool,
+    /// Those backgrounds, by theme filename, or `@light` and `@dark` for
+    /// Spotifast's own palettes.
+    pub theme_backgrounds: std::collections::BTreeMap<String, crate::background::Background>,
+    /// The backgrounds and themes that came with the program were offered.
+    pub backgrounds_offered: bool,
+    /// The visualizer's colours while album art does not give them.
+    pub vis_colour: crate::background::VisColour,
+    pub vis_custom_colour: [u8; 3],
     /// A spectrum or waveform of the playing song behind the player bar.
     pub player_bar_vis: PlayerBarVis,
     /// Allow clicks on the player bar background to cycle visualizer modes.
@@ -524,6 +536,12 @@ impl Default for Settings {
             theme_pair: crate::theme::ThemePair::default(),
             home: HomeSettings::default(),
             accent_from_art: true,
+            background: crate::background::Background::default(),
+            background_per_theme: false,
+            theme_backgrounds: std::collections::BTreeMap::new(),
+            backgrounds_offered: false,
+            vis_colour: crate::background::VisColour::default(),
+            vis_custom_colour: [255, 77, 157],
             player_bar_vis: PlayerBarVis::Off,
             player_bar_vis_click: true,
             visualizer_fps: crate::milkdrop::DEFAULT_FPS,
@@ -708,6 +726,38 @@ impl Settings {
                 settings
             }
             Err(_) => Self::default(),
+        }
+    }
+
+    /// What [`Self::theme_backgrounds`] calls the theme in use.
+    fn background_key(&self, dark: bool) -> &str {
+        match &self.custom_theme {
+            Some(filename) => filename,
+            None if dark => "@dark",
+            None => "@light",
+        }
+    }
+
+    /// The background the window shows now, with a `dark` palette or not.
+    pub fn background(&self, dark: bool) -> &crate::background::Background {
+        static NONE: std::sync::LazyLock<crate::background::Background> =
+            std::sync::LazyLock::new(Default::default);
+        if self.background_per_theme {
+            self.theme_backgrounds
+                .get(self.background_key(dark))
+                .unwrap_or(&NONE)
+        } else {
+            &self.background
+        }
+    }
+
+    /// The same, to change.
+    pub fn background_mut(&mut self, dark: bool) -> &mut crate::background::Background {
+        if self.background_per_theme {
+            let key = self.background_key(dark).to_owned();
+            self.theme_backgrounds.entry(key).or_default()
+        } else {
+            &mut self.background
         }
     }
 

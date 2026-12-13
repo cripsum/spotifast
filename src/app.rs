@@ -1024,6 +1024,7 @@ pub struct App {
     pub winamp: crate::winamp::WinampState,
     /// The spectrum behind the player bar, when that is chosen.
     pub player_bar_analyser: crate::vis::WideAnalyser,
+    pub background: crate::background::State,
     /// The window's pixels per point when it last drew, so artwork chosen
     /// away from the drawing code fits the display it lands on.
     pub pixels_per_point: f32,
@@ -1657,6 +1658,7 @@ impl App {
             held_update: None,
             winamp: crate::winamp::WinampState::new(session.winamp_pos, tap, eq),
             player_bar_analyser: crate::vis::WideAnalyser::default(),
+            background: crate::background::State::default(),
             pixels_per_point: 1.0,
         };
         app.local.volume = app.settings.volume;
@@ -2809,6 +2811,52 @@ impl App {
             large.or(small)
         } else {
             small.or(large)
+        }
+    }
+
+    /// The first time this build starts: the themes and backgrounds that came
+    /// beside it are added to the listener's own.
+    pub fn offer_backgrounds(&mut self) {
+        if self.settings.backgrounds_offered {
+            return;
+        }
+        self.settings.backgrounds_offered = true;
+        let came = crate::background::first_run(&self.dirs.config);
+        if !came.is_empty() {
+            self.settings.background_per_theme = true;
+            for (theme, background) in came {
+                self.settings
+                    .theme_backgrounds
+                    .entry(theme)
+                    .or_insert(background);
+            }
+            self.settings.vis_colour = crate::background::VisColour::Accent;
+        }
+        self.mark_settings_dirty();
+    }
+
+    /// Whether a background shows behind the window.
+    pub fn has_background(&self) -> bool {
+        self.settings.background(self.palette.dark).file.is_some()
+            && self.background.error().is_none()
+    }
+
+    /// What a sidebar or the player bar is filled with: its colour, or a
+    /// veil of it over the background.
+    pub fn panel_fill(&self, colour: Color32) -> Color32 {
+        self.veil(colour, self.settings.background(self.palette.dark).panels)
+    }
+
+    /// The same for the page.
+    pub fn page_fill(&self, colour: Color32) -> Color32 {
+        self.veil(colour, self.settings.background(self.palette.dark).page)
+    }
+
+    fn veil(&self, colour: Color32, percent: f32) -> Color32 {
+        if self.has_background() {
+            colour.gamma_multiply((percent / 100.0).clamp(0.0, 1.0))
+        } else {
+            colour
         }
     }
 
@@ -15025,7 +15073,8 @@ impl App {
     }
 
     fn check_for_updates(&mut self, manual: bool) {
-        if self.update_checking
+        if crate::updates::MODIFIED
+            || self.update_checking
             || (self.offline && self.update_source.is_github())
             || !matches!(
                 self.update_download,

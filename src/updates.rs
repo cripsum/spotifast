@@ -32,6 +32,11 @@ use std::sync::Mutex;
 /// The version this build is.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// This is a modified build. An official release would replace it and take
+/// the backgrounds away, so it never looks for one or installs one. The
+/// tests keep checking the updater as the official releases have it.
+pub const MODIFIED: bool = cfg!(not(test));
+
 /// Where the release files are.
 const DOWNLOADS: &str = "https://github.com/crmne/spotifast/releases/download";
 
@@ -108,6 +113,9 @@ pub fn offer(release: &str, automatic: bool, newest_run: Option<&str>) -> Offer 
 /// helper took it and this process must quit now; it relaunches Spotifast
 /// with `arguments` once the new version is in place.
 pub fn install_kept(automatic: bool, newest_run: Option<&str>, arguments: Vec<String>) -> bool {
+    if MODIFIED {
+        return false;
+    }
     let updater = Updater::new(CONFIG, NoNetwork);
     let prepared = match updater.kept() {
         Ok(Some(prepared)) => prepared,

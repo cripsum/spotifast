@@ -47,6 +47,7 @@ pub(crate) fn end_tint_session(ctx: &egui::Context) {
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let fill = eased_fill(ui.ctx(), palette.panel, app.now_playing_tint());
+    let fill = app.panel_fill(fill);
     egui::Panel::bottom("player-bar")
         .exact_size(theme::PLAYER_BAR_HEIGHT)
         .resizable(false)
@@ -131,7 +132,23 @@ fn visualizer(app: &mut App, ui: &egui::Ui, rect: Rect, now: Option<&NowPlaying>
     let mode = app.settings.player_bar_vis;
     let sounding = app.visualizer_sounding(now);
     let dark = ui.visuals().dark_mode;
-    let colours = vis_colours(app.now_playing_palette(), app.palette.accent, dark);
+    let colours = {
+        use crate::background::VisColour;
+        // One colour is drawn as a cover of that one colour would be.
+        let [r, g, b] = app.settings.vis_custom_colour;
+        let own = match app.settings.vis_colour {
+            VisColour::Sweep => None,
+            VisColour::Accent => {
+                let [r, g, b, _] = app.palette.accent.to_srgba_unmultiplied();
+                Some([[r, g, b]])
+            }
+            VisColour::Custom => Some([[r, g, b]]),
+        };
+        let art = app
+            .now_playing_palette()
+            .or(own.as_ref().map(|own| own.as_slice()));
+        vis_colours(art, app.palette.accent, dark)
+    };
     // Over a light bar the same colour paints more strongly, or white
     // would wash it out.
     let strength = if dark { 1.0 } else { LIGHT_STRENGTH };

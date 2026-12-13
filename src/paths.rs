@@ -14,8 +14,16 @@ use std::path::{Path, PathBuf};
 /// logs of its runs.
 const FOLDERS: fastframe_dirs::App = fastframe_dirs::App {
     not_copied: &["instance", "spotifast.log", "spotifast.1.log", "panic.log"],
-    ..fastframe_dirs::App::new("spotifast", "me", "paolino", "spotifast")
+    ..fastframe_dirs::App::new("spotifast", "me", "paolino", APPLICATION)
 };
+
+/// The per-user folders' name. A portable copy on Windows keeps its files
+/// beside itself; elsewhere this modified build has folders of its own, so
+/// it never touches what an official copy keeps.
+#[cfg(windows)]
+const APPLICATION: &str = "spotifast";
+#[cfg(not(windows))]
+const APPLICATION: &str = "spotifast-godo";
 
 #[derive(Clone, Debug)]
 pub struct AppDirs {
@@ -118,7 +126,11 @@ impl AppDirs {
     /// hands its launches to an installed copy, or to a portable copy in
     /// another folder, which keep other settings.
     pub fn instance_scope() -> Option<String> {
-        FOLDERS.portable().instance_scope()
+        if cfg!(windows) {
+            FOLDERS.portable().instance_scope()
+        } else {
+            Some(APPLICATION.to_owned())
+        }
     }
 
     /// No home folder at all: the current directory.

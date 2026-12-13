@@ -560,6 +560,7 @@ pub(crate) fn run() -> eframe::Result<()> {
     let load_themes = guarded || cli.demo_data.is_some();
     #[cfg(not(feature = "demo"))]
     let load_themes = true;
+    app.offer_backgrounds();
     if load_themes {
         app.load_custom_themes(&waker);
     }

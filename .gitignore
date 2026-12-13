@@ -13,3 +13,7 @@ docs/.bundle/
 /.cache/
 
 /dist/
+
+# Pictures by other people, added to the packages by hand.
+/godo/sfondi/*.webp
+/godo/sfondi/*.png

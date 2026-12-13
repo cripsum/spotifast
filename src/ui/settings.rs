@@ -135,7 +135,7 @@ const RELEASE_NOTES_URL: &str = concat!(
     env!("CARGO_PKG_VERSION")
 );
 
-fn section_matches(needle: &str, title: &str, rows: &[RowText<'_>]) -> bool {
+pub(super) fn section_matches(needle: &str, title: &str, rows: &[RowText<'_>]) -> bool {
     let needle = needle.trim().to_lowercase();
     rows.iter().any(|row| row.matches(&needle, title))
 }
@@ -167,7 +167,7 @@ pub(super) fn filtered_note(
 }
 
 /// `filtered_row` for a control that needs `control_width` points.
-fn filtered_row_sized(
+pub(super) fn filtered_row_sized(
     ui: &mut egui::Ui,
     palette: &Palette,
     needle: &str,
@@ -221,7 +221,7 @@ fn slider_value_style(style: &mut egui::Style, palette: &Palette) {
 /// A settings slider with its value box beside it, where egui's own slider
 /// would put it. The two are drawn apart so each keeps its own rounding;
 /// `slider` and `value` set up each part for `number` over `range`.
-fn setting_slider<N: egui::emath::Numeric>(
+pub(super) fn setting_slider<N: egui::emath::Numeric>(
     ui: &mut egui::Ui,
     palette: &Palette,
     number: &mut N,
@@ -354,7 +354,7 @@ fn skin_part(
     ui.add_space(14.0);
 }
 
-fn section(
+pub(super) fn section(
     ui: &mut egui::Ui,
     palette: &Palette,
     title: &str,
@@ -1661,6 +1661,10 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         });
     }
 
+    let (shown, edited) = super::backdrop::show(app, ui, &needle);
+    any_visible |= shown;
+    changed |= edited;
+
     let proxy = gettext(locale, "Proxy");
     let proxy_rows = [RowText::new(
         gettext(locale, "Mode, host, port, username and password"),
@@ -2446,6 +2450,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     let updates = gettext(locale, "Updates");
     let update_checks = gettext(locale, "Automatic update checks");
+    let updates_itself = !crate::updates::MODIFIED;
     let update_automatically_label = gettext(locale, "Update automatically");
     let update_rows = [
         RowText::new(
@@ -2454,14 +2459,16 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 locale,
                 "Checks GitHub once a day. No personal data is sent.",
             ),
-        ),
+        )
+        .when(updates_itself),
         RowText::new(
             update_automatically_label.clone(),
             gettext(
                 locale,
                 "Downloads new releases in the background and installs them the next time Spotifast starts.",
             ),
-        ),
+        )
+        .when(updates_itself),
     ];
     if section_matches(&needle, &updates, &update_rows) {
         any_visible = true;
@@ -2542,8 +2549,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 } else {
                     &check_for_updates
                 };
-                if theme::soft_button(ui, &palette, Some(Icon::Refresh), check_label, false)
-                    .clicked()
+                if !crate::updates::MODIFIED
+                    && theme::soft_button(ui, &palette, Some(Icon::Refresh), check_label, false)
+                        .clicked()
                     && !app.update_checking
                 {
                     app.actions.push(Action::CheckForUpdates);

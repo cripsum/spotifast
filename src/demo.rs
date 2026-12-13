@@ -1621,6 +1621,9 @@ pub fn apply_flags(app: &mut App, page: Option<&str>, show: Option<&str>) {
                 app.show_update = true;
             }
             // Settings filtered down to the automatic update switch.
+            "settings-background" => {
+                app.winamp.demo_settings_filter = Some("sfondo ed effetti".into());
+            }
             "settings-updates" => {
                 app.winamp.demo_settings_filter = Some("Update automatically".into());
             }

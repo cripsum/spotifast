@@ -1,0 +1,57 @@
+# Builds the modified version for Windows and Linux, MilkDrop included.
+name: Spotifast Godo
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [sfondi]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    env:
+      CMAKE_GENERATOR: Ninja
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux, os: ubuntu-24.04, target: x86_64-unknown-linux-gnu, exe: spotifast }
+          - { name: windows, os: windows-latest, target: x86_64-pc-windows-msvc, exe: spotifast.exe }
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup target add ${{ matrix.target }}
+      - name: Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libasound2-dev libpipewire-0.3-dev \
+            libxkbcommon-dev libwayland-dev libgl1-mesa-dev cmake libclang-dev
+      - name: GLEW
+        if: runner.os == 'Windows'
+        run: vcpkg install glew:x64-windows-static
+      - uses: ilammy/msvc-dev-cmd@v1
+        if: runner.os == 'Windows'
+        with: { arch: x64 }
+      - run: cargo test --locked --target ${{ matrix.target }} --lib background::
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          out="dist/spotifast-godo-${{ matrix.name }}"
+          mkdir -p "$out"
+          cp "target/${{ matrix.target }}/release/${{ matrix.exe }}" "$out/"
+          cp -r godo/sfondi LICENSE godo/LEGGIMI.txt "$out/"
+          if [ "${{ matrix.name }}" = windows ]; then
+            cp packaging/spotifast-portable.txt "$out/"
+          else
+            tar -C dist -czf "$out.tar.gz" "$(basename "$out")" && rm -r "$out"
+          fi
+      - uses: actions/upload-artifact@v7
+        with:
+          name: spotifast-godo-${{ matrix.name }}
+          path: dist/
+          if-no-files-found: error

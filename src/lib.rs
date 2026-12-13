@@ -8,6 +8,7 @@ pub mod appearance;
 pub mod auth;
 pub mod autoscroll;
 pub mod backend;
+pub mod background;
 pub mod bidi;
 pub mod cast;
 pub mod credentials;

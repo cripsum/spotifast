@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 pub mod artist;
+mod backdrop;
 pub mod collection;
 pub(crate) mod devices;
 mod dialogs;
@@ -91,6 +92,9 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
                 ),
             ),
         );
+    }
+    if app.lyrics_fullscreen.is_none() {
+        crate::background::paint(app, ui, ui.max_rect());
     }
     player_bar::show(app, ui);
     if app.lyrics_fullscreen.is_some() {
@@ -317,8 +321,9 @@ fn page_tint(app: &mut App) -> Option<Color32> {
 fn central(app: &mut App, ui: &mut egui::Ui) {
     let palette = app.palette;
     let tint = page_tint(app);
+    let over_background = app.has_background();
     egui::CentralPanel::default()
-        .frame(Frame::new().fill(palette.window))
+        .frame(Frame::new().fill(app.page_fill(palette.window)))
         .show(ui, |ui| {
             let rect = ui.max_rect();
             let page = app.page().clone();
@@ -339,6 +344,13 @@ fn central(app: &mut App, ui: &mut egui::Ui) {
             // Countdown pages own their hero gradient. The generic artwork wash
             // otherwise leaves an unrelated color band behind the search bar.
             if !countdown && let Some((top, bottom)) = header_wash(&palette, overview, tint) {
+                // Over a background the wash fades out instead of ending in
+                // the window's own colour.
+                let (top, bottom) = if over_background {
+                    (top.gamma_multiply(0.6), Color32::TRANSPARENT)
+                } else {
+                    (top, bottom)
+                };
                 widgets::paint_vertical_gradient(ui, header_rect(rect, scrolled), top, bottom);
             }
             ui.spacing_mut().item_spacing = vec2(8.0, 6.0);

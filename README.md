@@ -1,3 +1,10 @@
+> [!NOTE]
+> **Versione modificata e non ufficiale** di [Spotifast](https://github.com/crmne/spotifast) 0.18.0, di Carmine Paolino.
+> Aggiunge sfondi con immagini, GIF e video, effetti e altri temi. Non si aggiorna da sola.
+> Per i problemi di questa versione non scrivere al progetto originale. Istruzioni: [godo/LEGGIMI.txt](godo/LEGGIMI.txt).
+>
+> *Unofficial modified build: adds picture, GIF and video backgrounds with effects.*
+
 <p align="center">
   <img src="docs/assets/images/logo.svg" alt="Spotifast logo" width="88" height="88">
 </p>

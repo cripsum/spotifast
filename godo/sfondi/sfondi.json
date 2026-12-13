@@ -1,0 +1,62 @@
+{
+  "Godo Rosa Chiaro.json": {
+    "file": "bocchi.webp",
+    "blur": 5,
+    "focus_y": 15,
+    "page": 50,
+    "panels": 68
+  },
+  "Godo Rosa Scuro.json": {
+    "file": "bocchi.webp",
+    "blur": 5,
+    "focus_y": 15,
+    "brightness": 70,
+    "page": 48,
+    "panels": 68
+  },
+  "Godo Verde Chiaro.json": {
+    "file": "maomao.webp",
+    "blur": 5,
+    "focus_y": 30,
+    "page": 50,
+    "panels": 68
+  },
+  "Godo Verde Scuro.json": {
+    "file": "maomao.webp",
+    "blur": 5,
+    "focus_y": 30,
+    "brightness": 70,
+    "page": 48,
+    "panels": 68
+  },
+  "Godo Blu Chiaro.json": {
+    "file": "iuno.webp",
+    "blur": 5,
+    "focus_y": 22,
+    "page": 50,
+    "panels": 68
+  },
+  "Godo Blu Scuro.json": {
+    "file": "iuno.webp",
+    "blur": 5,
+    "focus_y": 22,
+    "brightness": 80,
+    "page": 48,
+    "panels": 68
+  },
+  "Godo Azzurro Chiaro.json": {
+    "file": "shorekeeper.png",
+    "blur": 5,
+    "focus_y": 30,
+    "page": 50,
+    "panels": 68
+  },
+  "Godo Azzurro Scuro.json": {
+    "file": "shorekeeper.png",
+    "blur": 5,
+    "focus_y": 30,
+    "brightness": 70,
+    "page": 48,
+    "panels": 68
+  }
+}
